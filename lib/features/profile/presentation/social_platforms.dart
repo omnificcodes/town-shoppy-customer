@@ -50,7 +50,8 @@ enum SocialPlatform {
 
   final String key;
   final String label;
-  final IconData icon;
+  // font_awesome_flutter 11 gives its icons their own type; draw with FaIcon.
+  final FaIconData icon;
   final Color brandColor;
   final String hint;
   final List<String> hosts;

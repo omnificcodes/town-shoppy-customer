@@ -268,11 +268,13 @@ class _FindYourLinkHelp extends StatelessWidget {
       'On your Business Profile, tap "Ask for reviews" (or "Get more reviews").',
       'Tap "Copy link" and paste it above. It looks like https://g.page/r/…/review.',
     ];
-    return Container(
-      decoration: BoxDecoration(
-        color: AppColors.infoBg,
-        borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
-      ),
+    // A Material, not a coloured Container: the tile inside paints its
+    // background and tap ripple on the nearest Material, and a plain
+    // coloured box in between would hide them (Flutter asserts on that).
+    return Material(
+      color: AppColors.infoBg,
+      borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
+      clipBehavior: Clip.antiAlias,
       child: Theme(
         data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
         child: ExpansionTile(

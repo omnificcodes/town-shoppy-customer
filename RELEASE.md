@@ -11,6 +11,41 @@ not worked on the app before.
 | iOS bundle ID | `com.townshoppy.customer` |
 | Version | `version:` in `pubspec.yaml` (`1.0.0+1` = name 1.0.0, build 1) |
 | Min Android | 7.0 (API 24) |
+| Min iOS | 15.0 |
+
+## 0. Tools
+
+The project is set up for **Flutter 3.50.1 (Dart 3.14)**, the stable release
+of November 2026. `pubspec.yaml` refuses an older Flutter.
+
+| Tool | Version |
+|---|---|
+| Flutter | 3.50.1 stable or newer (`flutter --version`) |
+| Java (JDK) | 21 for the build itself. Gradle downloads it automatically if the machine has none (`android/gradle/gradle-daemon-jvm.properties`); Java 17 or newer is enough to start Gradle. |
+| Gradle | 9.5.0 (downloaded by the wrapper; nothing to install) |
+| Android Gradle Plugin | 9.3.1 |
+| Kotlin | 2.4.20 |
+| Android SDK | Platform 36; the NDK is downloaded on the first build |
+| Xcode (iOS only) | The version your Flutter release asks for in `flutter doctor` |
+
+If a build fails right after pulling new code or upgrading Flutter, old
+build output is the usual cause. Start clean:
+
+```bash
+flutter clean
+```
+
+```bash
+flutter pub get
+```
+
+On a Mac, also remove the iOS pods before an iOS build:
+
+```bash
+rm -rf ios/Pods ios/Podfile.lock
+```
+
+`flutter doctor` should show no problem for the platform you are building.
 
 ## 1. Server addresses
 

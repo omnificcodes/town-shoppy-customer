@@ -60,6 +60,9 @@ class _ScriptedAuthController extends AuthController {
 
   @override
   Future<bool> refreshAccount() async {
+    // A real refresh is a network call. Without a pause the whole retry
+    // finishes before the next frame and the loading state is never drawn.
+    await Future<void>.delayed(const Duration(milliseconds: 50));
     refreshCallCount++;
     final ok = _responses.isNotEmpty ? _responses.removeAt(0) : false;
     if (ok) state = AuthAuthenticated(_account(hasMerchantAccess: true));
