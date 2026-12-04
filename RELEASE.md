@@ -12,13 +12,15 @@ not worked on the app before.
 | Version | `version:` in `pubspec.yaml` (`1.0.0+1` = name 1.0.0, build 1) |
 | Min Android | 7.0 (API 24) |
 
-## 1. The server address must be passed to every build
+## 1. Server addresses
 
-**The app has no built-in server address.** Without the flags below it talks
-to `http://10.0.2.2:8000`, an Android-emulator-only address, and a store
-build made that way installs fine and then cannot sign anyone in.
+A `--release` build uses the production servers by default
+(`lib/core/config/env.dart`), so `flutter build appbundle --release` on its
+own reaches the real API. Debug and profile builds still default to
+`http://10.0.2.2:8000`, the Android-emulator-only address.
 
-Pass all four on every release build:
+To point a release build somewhere else, pass the flags; they always win.
+The production values, for reference:
 
 ```
 --dart-define=APP_ENV=production
