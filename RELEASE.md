@@ -112,14 +112,17 @@ flutter build ipa --release --dart-define=APP_ENV=production --dart-define=API_B
 For each later release, raise both parts of `version:` in `pubspec.yaml`
 first (the number after `+` must increase on every upload).
 
-## 4. Push notifications are not set up yet
+## 4. Push notifications
 
-The app is written to use Firebase Cloud Messaging, but the Firebase project
-files are not in the repository (`android/app/google-services.json`,
-`ios/Runner/GoogleService-Info.plist`, and the Google services Gradle
-plugin). Until they are added the app runs normally and simply receives no
-push notifications. iOS additionally needs the Push Notifications capability
-and an APNs key uploaded to Firebase.
+**Android** is connected to the Firebase project `town-shoppy`:
+`android/app/google-services.json` is in the repository and the Google
+services Gradle plugin reads it at build time. Nothing to add.
+
+**iOS** is not connected yet: there is no `ios/Runner/GoogleService-Info.plist`.
+The iOS app builds and runs normally without it and simply receives no push
+notifications. To turn them on, add that file from the same Firebase project
+to the Runner target, enable the Push Notifications capability in Xcode, and
+upload an APNs key to Firebase.
 
 ## 5. What the store reviewers need
 
