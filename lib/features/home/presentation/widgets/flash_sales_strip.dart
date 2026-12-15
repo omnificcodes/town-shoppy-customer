@@ -66,6 +66,19 @@ class _FlashSaleCard extends StatelessWidget {
 
   final Offer offer;
 
+  /// Same as a Best Offers card: there is no page for an offer itself, so it
+  /// opens the claim form when it takes coins, and its shop otherwise.
+  void _open(BuildContext context) {
+    final merchantId = offer.merchantId;
+    if (offer.isCoinRedeemable) {
+      context.push('/offers/${offer.id}/redeem');
+    } else if (merchantId != null) {
+      context.push('/merchants/$merchantId');
+    } else {
+      context.go('/offers');
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
@@ -74,7 +87,7 @@ class _FlashSaleCard extends StatelessWidget {
       label: '${offer.title} at ${offer.merchantName}, flash sale',
       excludeSemantics: true,
       child: GestureDetector(
-        onTap: () => context.push('/offers/${offer.id}'),
+        onTap: () => _open(context),
         child: Container(
           width: 250,
           padding: const EdgeInsets.all(AppSpacing.md),
@@ -90,14 +103,27 @@ class _FlashSaleCard extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm, vertical: 3),
-                    decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.22), borderRadius: BorderRadius.circular(AppSpacing.radiusPill)),
-                    child: Text('⚡ FLASH SALE', style: textTheme.labelSmall?.copyWith(color: Colors.white, fontWeight: FontWeight.w800, letterSpacing: 0.6)),
+                  // Both shrink rather than run off the card at a large
+                  // system text size.
+                  Flexible(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm, vertical: 3),
+                        decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.22), borderRadius: BorderRadius.circular(AppSpacing.radiusPill)),
+                        child: Text('⚡ FLASH SALE', style: textTheme.labelSmall?.copyWith(color: Colors.white, fontWeight: FontWeight.w800, letterSpacing: 0.6)),
+                      ),
+                    ),
                   ),
-                  const Spacer(),
-                  FlashCountdown(endsAt: offer.endsAt, style: textTheme.labelMedium?.copyWith(color: Colors.white, fontWeight: FontWeight.w800)),
+                  const SizedBox(width: AppSpacing.sm),
+                  Flexible(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: FlashCountdown(endsAt: offer.endsAt, style: textTheme.labelMedium?.copyWith(color: Colors.white, fontWeight: FontWeight.w800)),
+                    ),
+                  ),
                 ],
               ),
               const Spacer(),
