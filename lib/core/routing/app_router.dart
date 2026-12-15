@@ -108,6 +108,7 @@ import '../../features/redemptions/presentation/redemption_verification_screen.d
 import '../../features/redemptions/presentation/redemptions_list_screen.dart';
 import '../../features/referrals/presentation/referral_screen.dart';
 import '../widgets/app_shell.dart';
+import 'guest_access.dart';
 
 const _splashPath = '/splash';
 const _loginPath = '/login';
@@ -139,20 +140,31 @@ const _productsPath = '/products';
 /// account is in: Customer routes and `/business/*` routes are mutually
 /// exclusive trees, and the remembered [AppMode] decides which one is open.
 final appRouterProvider = Provider<GoRouter>((ref) {
-  final notifier = _RouterRefreshNotifier(ref);
+  late final GoRouter router;
+  // Signing out leaves the customer browsing as a guest, not on a login form.
+  final notifier = _RouterRefreshNotifier(ref, onSignedOut: () => router.go(_homePath));
   ref.onDispose(notifier.dispose);
 
-  return GoRouter(
+  router = GoRouter(
     initialLocation: _splashPath,
     refreshListenable: notifier,
-    redirect: (context, state) => _redirect(
-      ref.read(authControllerProvider),
-      ref.read(appModeControllerProvider),
-      state.matchedLocation,
-    ),
+    redirect: (context, state) {
+      final target = _redirect(
+        ref.read(authControllerProvider),
+        ref.read(appModeControllerProvider),
+        state.matchedLocation,
+        uri: state.uri,
+      );
+      // Stopped for sign-in: keep what the page was opened with, so it can
+      // be opened the same way afterwards.
+      if (target != null && target.startsWith('$_loginPath?')) {
+        ref.read(signInReturnExtraProvider).remember(state.uri.toString(), state.extra);
+      }
+      return target;
+    },
     routes: [
       GoRoute(path: _splashPath, builder: (context, state) => const _SplashScreen()),
-      GoRoute(path: _loginPath, builder: (context, state) => const LoginScreen()),
+      GoRoute(path: _loginPath, builder: (context, state) => LoginScreen(returnTo: safeReturnPath(state.uri.queryParameters['from']))),
       // A Super Admin's "Login as customer" link. The single-use code rides
       // in the query string of the hash route, so it never reaches a server
       // log -- a URL fragment is not sent with the page request.
@@ -160,7 +172,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         path: _impersonatePath,
         builder: (context, state) => HandoffSignInScreen(code: state.uri.queryParameters['code']),
       ),
-      GoRoute(path: _registerPath, builder: (context, state) => const RegisterScreen()),
+      GoRoute(path: _registerPath, builder: (context, state) => RegisterScreen(returnTo: safeReturnPath(state.uri.queryParameters['from']))),
       // Reachable signed-out (from Login) AND signed-in (from the drawer /
       // Profile) -- the screen itself decides whether to ask for a password.
       GoRoute(path: _registerMerchantPath, builder: (context, state) => const MerchantRegisterScreen()),
@@ -577,11 +589,11 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(path: BusinessRoutes.securityPassword, builder: (context, state) => const BusinessPasswordScreen()),
     ],
   );
+  return router;
 });
 
-String? _redirect(AuthState authState, AppModeState modeState, String location) {
-  // A product's own detail page is the one deliberately public route in
-  // this app -- it must open for anyone who taps its link from a WhatsApp
+String? _redirect(AuthState authState, AppModeState modeState, String location, {required Uri uri}) {
+  // A product's own detail page must open at once for anyone who taps its link from a WhatsApp
   // order message (see ProductDetailScreen's docblock), regardless of auth
   // state, and regardless of which state [authState] is currently in (a
   // fresh web load lands here with AuthInitial() while session restore is
@@ -605,7 +617,15 @@ String? _redirect(AuthState authState, AppModeState modeState, String location) 
 
   return switch (authState) {
     AuthInitial() => onSplash ? null : _splashPath,
-    AuthUnauthenticated() || AuthSessionExpired() => onPublicAuthRoute ? null : _loginPath,
+    // Browsing needs no account. Only the pages that are about one person's
+    // coins, bills, coupons or details ask for sign-in, and they come back
+    // to the same page afterwards (see guest_access.dart).
+    AuthUnauthenticated() when onSplash => _homePath,
+    AuthUnauthenticated() when onPublicAuthRoute || isGuestRoute(location) => null,
+    AuthUnauthenticated() => signInLocation(uri.toString()),
+    // A session that ended by itself says so, on the login page, instead of
+    // quietly turning a customer into a guest.
+    AuthSessionExpired() => onPublicAuthRoute ? null : (onSplash ? _loginPath : signInLocation(uri.toString())),
     AuthAuthenticated(:final account) => _redirectAuthenticated(
         account,
         modeState,
@@ -613,6 +633,7 @@ String? _redirect(AuthState authState, AppModeState modeState, String location) 
         onSplash: onSplash,
         onProtected: onProtected,
         onRegisterMerchant: onRegisterMerchant,
+        returnTo: safeReturnPath(uri.queryParameters['from']),
       ),
   };
 }
@@ -633,7 +654,12 @@ String? _redirectAuthenticated(
   required bool onSplash,
   required bool onProtected,
   required bool onRegisterMerchant,
+  String? returnTo,
 }) {
+  // Where a sign-in page leads once signed in. "/purchases/request" cannot
+  // be rebuilt from its address alone (see leaveSignIn).
+  final afterSignIn = returnTo == null || returnTo == '$_purchasesPath/request' ? _homePath : returnTo;
+
   // Reachable from both modes and from the Login screen; the screen
   // itself adapts to "already signed in".
   if (onRegisterMerchant) return null;
@@ -643,7 +669,7 @@ String? _redirectAuthenticated(
 
   if (!account.hasMerchantAccess) {
     if (onBusiness || onChooser) return _homePath;
-    return onProtected ? null : _homePath;
+    return onProtected ? null : afterSignIn;
   }
 
   // The saved mode is read from disk asynchronously; until it's known the
@@ -656,7 +682,7 @@ String? _redirectAuthenticated(
 
   return switch (mode) {
     AppMode.business => onBusiness ? null : BusinessRoutes.root,
-    AppMode.customer => onBusiness ? _homePath : (onProtected ? null : _homePath),
+    AppMode.customer => onBusiness ? _homePath : (onProtected ? null : afterSignIn),
   };
 }
 
@@ -724,8 +750,14 @@ class _DelayedIndicatorState extends State<_DelayedIndicator> {
 /// (login, logout, session expiry, mode switch) immediately re-evaluates
 /// [_redirect] instead of only on the next navigation event.
 class _RouterRefreshNotifier extends ChangeNotifier {
-  _RouterRefreshNotifier(Ref ref) {
-    _authSubscription = ref.listen<AuthState>(authControllerProvider, (previous, next) => notifyListeners());
+  _RouterRefreshNotifier(Ref ref, {required VoidCallback onSignedOut}) {
+    _authSubscription = ref.listen<AuthState>(authControllerProvider, (previous, next) {
+      if (previous is AuthAuthenticated && next is AuthUnauthenticated) {
+        onSignedOut();
+      } else {
+        notifyListeners();
+      }
+    });
     _modeSubscription = ref.listen<AppModeState>(appModeControllerProvider, (previous, next) => notifyListeners());
   }
 

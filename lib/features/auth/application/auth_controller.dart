@@ -38,6 +38,11 @@ class AuthController extends Notifier<AuthState> {
   /// for it instead of racing it for the last write to [state].
   Future<void>? _restore;
 
+  /// A stored session exists but could not be checked at launch (no
+  /// connection). The person browses as a guest meanwhile -- see
+  /// [retryRestore].
+  bool _restoreUnfinished = false;
+
   /// When the account in [state] was last read from the backend, and the
   /// re-read currently in flight, if any -- see [syncAccount].
   DateTime? _lastSyncedAt;
@@ -109,7 +114,31 @@ class AuthController extends Notifier<AuthState> {
   /// Puts a freshly read [account] into [state] and notes when it was read.
   void _signedIn(Account account) {
     _lastSyncedAt = DateTime.now();
+    _restoreUnfinished = false;
     state = AuthAuthenticated(account);
+  }
+
+  /// Signs a returning customer back in once the connection is back, when
+  /// their saved session could not be checked at launch. Does nothing for a
+  /// real guest. Called when the app returns to the foreground, when Home is
+  /// pulled to refresh, and when the login page opens.
+  Future<void> retryRestore() async {
+    bool waiting() => _restoreUnfinished && state is AuthUnauthenticated && !_isSubmitting;
+    if (!waiting()) return;
+
+    try {
+      final account = await _repository.me();
+      if (!waiting()) return;
+      ref.read(sessionEpochProvider.notifier).bump();
+      _signedIn(account);
+      unawaited(ref.read(pushNotificationServiceProvider.notifier).registerForCurrentAccount());
+    } on UnauthenticatedException {
+      if (!waiting()) return;
+      _restoreUnfinished = false;
+      await _storage.delete(AppConstants.secureStorageAuthTokenKey);
+    } on AppException {
+      // Still no connection; the next trigger tries again.
+    }
   }
 
   Future<void> _restoreSession() async {
@@ -130,6 +159,7 @@ class AuthController extends Notifier<AuthState> {
       // Network/server failure while validating a stored token is not the
       // same as an invalid token — keep it and let the user retry rather
       // than forcing a fresh login over a flaky connection (section 37).
+      _restoreUnfinished = true;
       state = const AuthUnauthenticated(
         error: NetworkException("We couldn't reach Town Shoppy. Check your connection and try again."),
       );
@@ -242,6 +272,12 @@ class AuthController extends Notifier<AuthState> {
     if (state is AuthUnauthenticated) {
       state = const AuthUnauthenticated();
     }
+  }
+
+  /// Leaves the "your session expired" notice behind and carries on
+  /// browsing without an account.
+  void continueAsGuest() {
+    if (state is AuthSessionExpired) state = const AuthUnauthenticated();
   }
 
   Future<void> logout() async {

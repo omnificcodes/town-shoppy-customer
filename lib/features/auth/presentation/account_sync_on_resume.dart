@@ -30,7 +30,13 @@ class _AccountSyncOnResumeState extends ConsumerState<AccountSyncOnResume> {
   @override
   void initState() {
     super.initState();
-    _listener = AppLifecycleListener(onResume: () => ref.read(authControllerProvider.notifier).syncAccount());
+    _listener = AppLifecycleListener(
+      onResume: () {
+        ref.read(authControllerProvider.notifier)
+          ..retryRestore()
+          ..syncAccount();
+      },
+    );
   }
 
   @override

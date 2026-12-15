@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/routing/guest_access.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../application/auth_controller.dart';
@@ -22,7 +23,11 @@ const double _heroTwoColumnMinWidth = 340;
 /// `PhoneNumberNormalizer`/`ValidMobileNumber` rule remains authoritative
 /// and accepts a much broader set of formats than this simple check.
 class LoginScreen extends ConsumerStatefulWidget {
-  const LoginScreen({super.key});
+  const LoginScreen({super.key, this.returnTo});
+
+  /// The page that asked for sign-in, opened once signed in. Null when the
+  /// person simply chose to sign in.
+  final String? returnTo;
 
   @override
   ConsumerState<LoginScreen> createState() => _LoginScreenState();
@@ -38,7 +43,12 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   void initState() {
     super.initState();
     // Never show a stray error left over from the Register screen.
-    WidgetsBinding.instance.addPostFrameCallback((_) => ref.read(authControllerProvider.notifier).clearError());
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      ref.read(authControllerProvider.notifier)
+        ..clearError()
+        ..retryRestore();
+    });
   }
 
   @override
@@ -65,8 +75,24 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     ref.read(authControllerProvider.notifier).login(_mobileController.text.trim(), _passwordController.text);
   }
 
+  /// Signing in is optional, so this page always has a way out: back to
+  /// where they were, or Home.
+  void _close() {
+    if (context.canPop()) return context.pop();
+    ref.read(authControllerProvider.notifier).continueAsGuest();
+    context.go('/home');
+  }
+
   @override
   Widget build(BuildContext context) {
+    ref.listen(isGuestProvider, (wasGuest, isGuest) {
+      if (isGuest) return;
+      // After this frame, once the router has settled the page underneath.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (context.mounted) leaveSignIn(context, ref, widget.returnTo);
+      });
+    });
+
     final state = ref.watch(authControllerProvider);
     final isSubmitting = state is AuthUnauthenticated && state.isSubmitting;
     final serverError = state is AuthUnauthenticated ? state.error : null;
@@ -89,6 +115,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   child: IntrinsicHeight(
                     child: Column(
                       children: [
+                        AuthHeader(onBack: _close),
                         Padding(
                           padding: const EdgeInsets.only(left: AppSpacing.lg, top: AppSpacing.sm),
                           child: constraints.maxWidth < _heroTwoColumnMinWidth
@@ -158,8 +185,15 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                               const AuthOrDivider(label: 'New to Town Shoppy?'),
                               const SizedBox(height: AppSpacing.lg),
                               AuthOutlinedPillButton(
-                                label: 'Create an account',
-                                onPressed: isSubmitting ? null : () => context.push('/register'),
+                                label: 'Free Sign Up & Start Saving',
+                                onPressed: isSubmitting
+                                    ? null
+                                    : () => context.push(
+                                        Uri(
+                                          path: '/register',
+                                          queryParameters: {'from': ?widget.returnTo},
+                                        ).toString(),
+                                      ),
                               ),
                               const SizedBox(height: AppSpacing.md),
                               // Business owners start here -- the same
@@ -243,7 +277,7 @@ class _LoginHeroSideBySide extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              SizedBox(height: AppSpacing.xxl),
+              SizedBox(height: AppSpacing.sm),
               AuthBrandBlock(logoHeight: 78),
               SizedBox(height: AppSpacing.xl),
               _LoginHeading(),

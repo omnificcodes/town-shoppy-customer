@@ -7,6 +7,7 @@ import 'package:latlong2/latlong.dart';
 
 import '../../../core/app_mode/app_mode.dart';
 import '../../../core/app_mode/app_mode_controller.dart';
+import '../../../core/routing/guest_access.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_elevation.dart';
 import '../../../core/theme/app_spacing.dart';
@@ -180,7 +181,7 @@ class _MerchantRegisterScreenState extends ConsumerState<MerchantRegisterScreen>
                     } else if (context.canPop()) {
                       context.pop();
                     } else {
-                      context.go(account == null ? '/login' : '/home');
+                      context.go('/home');
                     }
                   },
                 ),
@@ -205,7 +206,9 @@ class _MerchantRegisterScreenState extends ConsumerState<MerchantRegisterScreen>
                           children: [
                             Text('Already have an account? ', style: Theme.of(context).textTheme.bodySmall),
                             InkWell(
-                              onTap: () => context.go('/login'),
+                              // Signing in here is a step of registering, so it
+                              // comes back to this form.
+                              onTap: () => context.go(signInLocation('/register-merchant')),
                               child: Text('Sign in', style: Theme.of(context).textTheme.bodySmall?.copyWith(color: AppColors.orangeDeep, fontWeight: FontWeight.w700)),
                             ),
                           ],

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:customer/core/constants/app_constants.dart';
 import 'package:customer/core/errors/app_exception.dart';
 import 'package:customer/core/storage/secure_storage_service.dart';
 import 'package:customer/features/auth/application/auth_controller.dart';
@@ -149,6 +150,57 @@ void main() {
 
   setUp(() {
     fakeRepository = FakeAuthRepository();
+  });
+
+  group('retryRestore', () {
+    Future<(AuthController, FakeSecureStorageService)> launchOffline() async {
+      final storage = FakeSecureStorageService();
+      await storage.write(AppConstants.secureStorageAuthTokenKey, 'saved-token');
+      fakeRepository.queueMeError(const NetworkException());
+      container = ProviderContainer(
+        overrides: [
+          authRepositoryProvider.overrideWithValue(fakeRepository),
+          secureStorageServiceProvider.overrideWithValue(storage),
+        ],
+      );
+      addTearDown(container.dispose);
+      container.read(authControllerProvider);
+      await Future<void>.delayed(const Duration(milliseconds: 1));
+      expect(container.read(authControllerProvider), isA<AuthUnauthenticated>());
+      return (container.read(authControllerProvider.notifier), storage);
+    }
+
+    test('signs a returning customer back in once the connection is back', () async {
+      final (notifier, _) = await launchOffline();
+
+      fakeRepository.queueMeError(const NetworkException());
+      await notifier.retryRestore();
+      expect(container.read(authControllerProvider), isA<AuthUnauthenticated>());
+
+      fakeRepository.queueMeSuccess(_newAccount());
+      await notifier.retryRestore();
+      expect(container.read(authControllerProvider), isA<AuthAuthenticated>());
+    });
+
+    test('drops a saved session the server no longer accepts, once', () async {
+      final (notifier, storage) = await launchOffline();
+
+      fakeRepository.queueMeError(const UnauthenticatedException());
+      await notifier.retryRestore();
+      await notifier.retryRestore();
+
+      expect(container.read(authControllerProvider), isA<AuthUnauthenticated>());
+      expect(await storage.read(AppConstants.secureStorageAuthTokenKey), isNull);
+      expect(fakeRepository.meCallCount, 2);
+    });
+
+    test('never asks the server anything for a real guest', () async {
+      final notifier = setUpController();
+      await Future<void>.delayed(Duration.zero);
+
+      await notifier.retryRestore();
+      expect(fakeRepository.meCallCount, 0);
+    });
   });
 
   group('login', () {

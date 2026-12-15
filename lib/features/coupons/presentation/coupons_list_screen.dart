@@ -3,14 +3,17 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/errors/app_exception.dart';
+import '../../../core/routing/guest_access.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_gradients.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_typography.dart';
+import '../../../shared/widgets/app_button.dart';
 import '../../../shared/widgets/empty_state.dart';
 import '../../../shared/widgets/error_state.dart';
 import '../../../shared/widgets/load_more_indicator.dart';
 import '../../../shared/widgets/loading_skeleton.dart';
+import '../../auth/presentation/widgets/guest_sign_up_card.dart';
 import '../application/coupons_list_controller.dart';
 import 'coupon_tile.dart';
 
@@ -60,6 +63,8 @@ class _CouponsListScreenState extends ConsumerState<CouponsListScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (ref.watch(isGuestProvider)) return const _GuestCoupons();
+
     final state = ref.watch(couponsListControllerProvider);
 
     return Scaffold(
@@ -136,6 +141,43 @@ class _CouponsListScreenState extends ConsumerState<CouponsListScreen> {
               ),
             ],
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The tab for someone browsing without an account: what coupons are, how to
+/// start collecting them, and the public draw results.
+class _GuestCoupons extends StatelessWidget {
+  const _GuestCoupons();
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: AppColors.surfaceMuted,
+      body: SafeArea(
+        bottom: false,
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(AppSpacing.page, AppSpacing.md, AppSpacing.page, AppSpacing.xxl * 2),
+          children: [
+            Semantics(header: true, child: Text('Lucky Draw coupons', style: AppTypography.greeting)),
+            const SizedBox(height: AppSpacing.xxs),
+            Text('Shop, collect coupons and win prizes', style: AppTypography.caption),
+            const SizedBox(height: AppSpacing.md),
+            const GuestSignUpCard(
+              icon: Icons.confirmation_number_rounded,
+              title: 'Sign in to see your coupons',
+              message: 'Every coupon you collect enters the weekly, monthly and mega draws.',
+            ),
+            const SizedBox(height: AppSpacing.md),
+            AppButton(
+              label: 'See draws & prizes',
+              icon: Icons.emoji_events_rounded,
+              variant: AppButtonVariant.text,
+              onPressed: () => context.push('/lucky-draw'),
+            ),
+          ],
         ),
       ),
     );

@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../../core/location/location_result.dart';
 import '../../../../core/location/location_service.dart';
+import '../../../../core/routing/guest_access.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_elevation.dart';
 import '../../../../core/theme/app_spacing.dart';
@@ -25,7 +26,7 @@ class HomeHeader extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final unreadCount = ref.watch(unreadNotificationCountProvider).value ?? 0;
+    final unreadCount = ref.watch(isGuestProvider) ? 0 : ref.watch(unreadNotificationCountProvider).value ?? 0;
 
     return DecoratedBox(
       decoration: const BoxDecoration(

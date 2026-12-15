@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/routing/guest_access.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_elevation.dart';
 import '../../../core/theme/app_spacing.dart';
@@ -23,7 +24,10 @@ const double _heroTwoColumnMinWidth = 340;
 /// blocking signup or revealing whether it exists (referral-code
 /// enumeration protection).
 class RegisterScreen extends ConsumerStatefulWidget {
-  const RegisterScreen({super.key});
+  const RegisterScreen({super.key, this.returnTo});
+
+  /// The page that asked for sign-in, opened once the account exists.
+  final String? returnTo;
 
   @override
   ConsumerState<RegisterScreen> createState() => _RegisterScreenState();
@@ -92,10 +96,27 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
         );
   }
 
-  void _goToLogin() => context.canPop() ? context.pop() : context.go('/login');
+  void _close() => context.canPop() ? context.pop() : context.go('/home');
+
+  /// Back to the sign-in page this was opened from, or in its place when
+  /// sign-up was opened directly.
+  void _goToLogin() {
+    final pages = GoRouter.of(context).routerDelegate.currentConfiguration.matches;
+    if (pages.length > 1 && pages[pages.length - 2].matchedLocation == '/login') return context.pop();
+
+    final login = widget.returnTo == null ? '/login' : signInLocation(widget.returnTo!);
+    context.canPop() ? context.pushReplacement(login) : context.go(login);
+  }
 
   @override
   Widget build(BuildContext context) {
+    ref.listen(isGuestProvider, (wasGuest, isGuest) {
+      if (isGuest) return;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (context.mounted) leaveSignIn(context, ref, widget.returnTo);
+      });
+    });
+
     final state = ref.watch(authControllerProvider);
     final isSubmitting = state is AuthUnauthenticated && state.isSubmitting;
     final serverError = state is AuthUnauthenticated ? state.error : null;
@@ -113,7 +134,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                   child: IntrinsicHeight(
                     child: Column(
                       children: [
-                        AuthHeader(onBack: _goToLogin),
+                        AuthHeader(onBack: _close),
                         Padding(
                           padding: const EdgeInsets.only(left: AppSpacing.page),
                           child: constraints.maxWidth < _heroTwoColumnMinWidth

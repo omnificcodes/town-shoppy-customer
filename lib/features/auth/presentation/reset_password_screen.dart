@@ -100,7 +100,10 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
     ScaffoldMessenger.of(
       context,
     ).showSnackBar(const SnackBar(content: Text('Password reset. Please sign in with your new password.')));
-    while (context.canPop()) {
+    // Close this page and "Forgot password?", back to the sign-in page they
+    // were opened from -- not further, since that page may itself sit on top
+    // of the shop the customer was browsing.
+    for (var page = 0; page < 2 && context.canPop(); page++) {
       context.pop();
     }
   }

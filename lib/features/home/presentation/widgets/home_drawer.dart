@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../../core/app_mode/app_mode.dart';
 import '../../../../core/app_mode/app_mode_controller.dart';
+import '../../../../core/routing/guest_access.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../auth/application/auth_controller.dart';
@@ -22,6 +23,7 @@ class HomeDrawer extends ConsumerWidget {
     final authState = ref.watch(authControllerProvider);
     final account = authState is AuthAuthenticated ? authState.account : null;
     final isLoggingOut = authState is AuthAuthenticated && authState.isLoggingOut;
+    final isGuest = ref.watch(isGuestProvider);
 
     return Drawer(
       child: SafeArea(
@@ -35,17 +37,19 @@ class HomeDrawer extends ConsumerWidget {
                   CircleAvatar(
                     radius: AppSize.avatarLg / 2,
                     backgroundColor: AppColors.orangeTintStrong,
-                    child: Text(
-                      _initials(account?.customerProfile?.name, account?.mobileNumber ?? ''),
-                      style: Theme.of(context).textTheme.titleLarge?.copyWith(color: AppColors.orange),
-                    ),
+                    child: isGuest
+                        ? const Icon(Icons.person_outline_rounded, color: AppColors.orange)
+                        : Text(
+                            _initials(account?.customerProfile?.name, account?.mobileNumber ?? ''),
+                            style: Theme.of(context).textTheme.titleLarge?.copyWith(color: AppColors.orange),
+                          ),
                   ),
                   const SizedBox(width: AppSpacing.md),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(account?.displayName ?? 'Town Shoppy', style: Theme.of(context).textTheme.titleMedium),
+                        Text(account?.displayName ?? (isGuest ? 'Welcome, guest' : 'Town Shoppy'), style: Theme.of(context).textTheme.titleMedium),
                         // `displayName` already falls back to the mobile
                         // number for an account with no name; printing the
                         // number under it again just repeats the line above.
@@ -108,7 +112,7 @@ class HomeDrawer extends ConsumerWidget {
             const Divider(height: 1),
             Padding(
               padding: const EdgeInsets.all(AppSpacing.sm),
-              child: ListTile(
+              child: isGuest ? const _SignInItem() : ListTile(
                 leading: isLoggingOut
                     ? const SizedBox(
                         width: AppIconSize.lg,
@@ -137,6 +141,26 @@ class HomeDrawer extends ConsumerWidget {
       return parts.take(2).map((p) => p[0].toUpperCase()).join();
     }
     return mobile.isNotEmpty ? mobile.substring(mobile.length - 2) : '?';
+  }
+}
+
+/// A guest has nothing to sign out of; this is their way in.
+class _SignInItem extends StatelessWidget {
+  const _SignInItem();
+
+  @override
+  Widget build(BuildContext context) {
+    return ListTile(
+      leading: const Icon(Icons.login_rounded, color: AppColors.orangeDeep),
+      title: Text(
+        'Sign in or sign up free',
+        style: Theme.of(context).textTheme.titleMedium?.copyWith(color: AppColors.orangeDeep),
+      ),
+      onTap: () {
+        Navigator.of(context).pop();
+        context.push('/login');
+      },
+    );
   }
 }
 

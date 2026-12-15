@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../../core/routing/guest_access.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_elevation.dart';
 import '../../../core/theme/app_spacing.dart';
@@ -320,6 +321,8 @@ class _ShopCoinsBalance extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    if (ref.watch(isGuestProvider)) return const SizedBox.shrink();
+
     final breakdown = ref.watch(walletControllerProvider).value?.shopExclusiveBreakdown;
     final coins =
         breakdown?.where((row) => row.merchantId == merchantId).fold<int>(0, (sum, row) => sum + row.balance) ?? 0;

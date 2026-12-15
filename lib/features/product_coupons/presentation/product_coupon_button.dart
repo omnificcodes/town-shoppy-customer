@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/errors/app_exception.dart';
+import '../../../core/routing/guest_access.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_typography.dart';
@@ -47,6 +48,8 @@ class _ProductCouponButtonState extends ConsumerState<ProductCouponButton> {
   String get _couponsLabel => _coupons == 1 ? '1 coupon' : '$_coupons coupons';
 
   Future<void> _ask() async {
+    if (!await ensureSignedIn(context, ref) || !mounted) return;
+
     final shop = widget.product.merchantName.isEmpty ? 'the shop' : widget.product.merchantName;
     final ok = await showDialog<bool>(
       context: context,

@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/errors/app_exception.dart';
+import '../../../core/routing/guest_access.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_elevation.dart';
 import '../../../core/theme/app_gradients.dart';
@@ -521,7 +522,7 @@ class _RedeemBanner extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final rate = _percent(merchant.discountRate!);
-    final wallet = ref.watch(walletControllerProvider).value;
+    final wallet = ref.watch(isGuestProvider) ? null : ref.watch(walletControllerProvider).value;
 
     return DecoratedBox(
       decoration: BoxDecoration(

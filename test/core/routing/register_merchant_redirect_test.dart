@@ -70,8 +70,12 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));
 
-    // Signed out: the splash sends the visitor to Login, whose
-    // "Register as a merchant" link is the way in.
+    // Signed out: the app opens on Home as a guest. Login, opened from
+    // there, has the "Register as a merchant" link.
+    expect(router.state.matchedLocation, '/home');
+    router.push('/login');
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
     expect(router.state.matchedLocation, '/login');
     final link = find.text('Register as a merchant');
     await tester.ensureVisible(link);

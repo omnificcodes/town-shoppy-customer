@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/routing/guest_access.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_typography.dart';
 import '../../auth/application/auth_controller.dart';
 import '../../auth/application/auth_state.dart';
+import '../../auth/presentation/widgets/guest_sign_up_card.dart';
 import '../../coupons/application/coupons_list_controller.dart';
 import '../../merchants/application/associations_provider.dart';
 import '../../merchants/application/featured_merchants_provider.dart';
@@ -46,6 +48,7 @@ class HomeScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final authState = ref.watch(authControllerProvider);
+    final isGuest = ref.watch(isGuestProvider);
     final name = authState is AuthAuthenticated ? authState.account.customerProfile?.name : null;
 
     // No `drawer:` here -- the menu is hosted on AppShell's Scaffold so it
@@ -60,12 +63,14 @@ class HomeScreen extends ConsumerWidget {
               child: RefreshIndicator(
                 onRefresh: () async {
                   ref
-                    ..invalidate(couponCountsProvider)
                     ..invalidate(associationsProvider)
                     ..invalidate(merchantCategoriesProvider)
                     ..invalidate(homeNearbyMerchantsProvider)
                     ..invalidate(featuredMerchantsProvider)
-                    ..invalidate(trendingOffersProvider)
+                    ..invalidate(trendingOffersProvider);
+                  if (isGuest) return ref.read(authControllerProvider.notifier).retryRestore();
+                  ref
+                    ..invalidate(couponCountsProvider)
                     ..invalidate(myScratchCardsProvider)
                     ..invalidate(myStampCardsProvider)
                     ..invalidate(unreadNotificationCountProvider);
@@ -76,12 +81,19 @@ class HomeScreen extends ConsumerWidget {
                   children: [
                     _Greeting(name: name),
                     const SizedBox(height: AppSpacing.md),
-                    const HomeStatsRow(),
+                    if (isGuest)
+                      const GuestSignUpCard(
+                        icon: Icons.savings_rounded,
+                        title: 'Save every time you shop local',
+                        message: 'Earn Town Coins on your bills and win prizes in the Lucky Draw.',
+                      )
+                    else
+                      const HomeStatsRow(),
                     const SizedBox(height: AppSpacing.md),
-                    const ScratchCardsBanner(),
+                    if (!isGuest) const ScratchCardsBanner(),
                     const HomeHeroBanner(),
                     const FlashSalesStrip(),
-                    const StampCardsSection(),
+                    if (!isGuest) const StampCardsSection(),
                     const AssociationPartnersSection(),
                     const CategoryGrid(),
                     const NearbyStoresSection(),

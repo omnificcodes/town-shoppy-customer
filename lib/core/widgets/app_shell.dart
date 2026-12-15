@@ -19,7 +19,7 @@ const _tabItems = [
   BottomNavItemData(icon: Icons.person_outline_rounded, activeIcon: Icons.person_rounded, label: 'Profile'),
 ];
 
-/// Shared shell for the four authenticated top-level destinations. Scan &
+/// Shared shell for the four top-level destinations, open to guests too. Scan &
 /// Pay is deliberately not a 5th tab -- it opens a picker sheet (My QR vs.
 /// scan a merchant's), not a screen, so it's the floating center action
 /// instead, docked in the bottom bar's notch. Notifications moved off the

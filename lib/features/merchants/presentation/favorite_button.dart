@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/errors/app_exception.dart';
+import '../../../core/routing/guest_access.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../favorites/application/favorites_controller.dart';
@@ -21,7 +22,8 @@ class FavoriteButton extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final isFavorite = ref.watch(isFavoriteMerchantProvider(merchantId));
+    // A guest has saved nothing, so there is nothing to ask the server.
+    final isFavorite = !ref.watch(isGuestProvider) && ref.watch(isFavoriteMerchantProvider(merchantId));
 
     return IconButton(
       // Names the shop and the action it will perform, since a row of
@@ -49,7 +51,16 @@ class FavoriteButton extends ConsumerWidget {
     final messenger = ScaffoldMessenger.of(context);
     HapticFeedback.selectionClick();
 
+    final wasGuest = ref.read(isGuestProvider);
+    if (!await ensureSignedIn(context, ref)) return;
+
     try {
+      // Just signed in: this shop may already be among their favorites, and
+      // a toggle would then remove it.
+      if (wasGuest) {
+        final saved = await ref.read(favoriteMerchantIdsProvider.future);
+        if (!context.mounted || saved.contains(merchantId)) return;
+      }
       final nowFavorite = await ref.read(favoriteMerchantIdsProvider.notifier).toggle(merchantId);
       if (nowFavorite == null) return;
       messenger

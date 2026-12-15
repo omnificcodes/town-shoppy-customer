@@ -6,6 +6,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../../core/app_mode/app_mode.dart';
 import '../../../core/app_mode/app_mode_controller.dart';
 import '../../../core/constants/app_constants.dart';
+import '../../../core/routing/guest_access.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_elevation.dart';
 import '../../../core/theme/app_gradients.dart';
@@ -17,6 +18,7 @@ import '../../../shared/widgets/section_header.dart';
 import '../../auth/application/auth_controller.dart';
 import '../../auth/application/auth_state.dart';
 import '../../auth/data/models/account.dart';
+import '../../auth/presentation/widgets/guest_sign_up_card.dart';
 import '../../business/presentation/business_routes.dart';
 import '../../coupons/application/coupons_list_controller.dart';
 import '../../wallet/application/wallet_controller.dart';
@@ -35,6 +37,8 @@ class ProfileScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    if (ref.watch(isGuestProvider)) return const _GuestProfile();
+
     final authState = ref.watch(authControllerProvider);
     final account = authState is AuthAuthenticated ? authState.account : null;
     final isLoggingOut = authState is AuthAuthenticated && authState.isLoggingOut;
@@ -203,6 +207,55 @@ String _formatMobile(String mobile) {
   final local = digits.length == 12 && digits.startsWith('91') ? digits.substring(2) : digits;
   if (local.length != 10) return mobile;
   return '+91 ${local.substring(0, 5)} ${local.substring(5)}';
+}
+
+/// The tab for someone browsing without an account. The rows are the ones
+/// that need no account of their own.
+class _GuestProfile extends StatelessWidget {
+  const _GuestProfile();
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: AppColors.surfaceMuted,
+      body: SafeArea(
+        bottom: false,
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(AppSpacing.page, AppSpacing.md, AppSpacing.page, AppSpacing.xxl * 2),
+          children: [
+            Semantics(header: true, child: Text('Welcome, guest', style: AppTypography.greeting)),
+            const SizedBox(height: AppSpacing.md),
+            const GuestSignUpCard(
+              icon: Icons.person_rounded,
+              title: 'Sign in to your account',
+              message: 'See your Town Coins, purchases, favorites and coupons in one place.',
+            ),
+            const SizedBox(height: AppSpacing.section),
+            _LinkGroup(
+              children: [
+                _LinkRow(
+                  icon: Icons.storefront_outlined,
+                  tint: AppColors.businessInk,
+                  title: 'Register your business',
+                  subtitle: 'Join Town Shoppy as a merchant',
+                  onTap: () => context.go('/register-merchant'),
+                ),
+                _LinkRow(
+                  icon: Icons.privacy_tip_outlined,
+                  tint: AppColors.silverDark,
+                  title: 'Privacy policy',
+                  subtitle: 'What we collect and how it is used',
+                  onTap: () => launchUrl(Uri.parse(AppConstants.privacyPolicyUrl), mode: LaunchMode.externalApplication),
+                ),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.section),
+            const _ShopLocalBanner(),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 class _TopBar extends StatelessWidget {
